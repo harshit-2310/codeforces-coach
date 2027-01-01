@@ -20,16 +20,6 @@ Plain HTML, CSS and JavaScript, Vercel Functions (Node.js) and Postgres.
 | `lib/` | Scoring, sessions and database access |
 | `test/run.js` | API tests against a stand-in for Codeforces |
 
-## Deploy on Vercel
-
-1. Import this repository in Vercel, keep the default settings and deploy.
-2. In the project, open **Storage**, create a **Neon** Postgres database on the free plan and connect it. This adds `DATABASE_URL`.
-3. In your Codeforces **API settings**, create an OAuth app with the redirect URL `https://YOUR-PROJECT.vercel.app/api/callback`.
-4. In Vercel, open **Settings > Environment Variables** and add `CF_CLIENT_ID` and `CF_CLIENT_SECRET`.
-5. Redeploy. The tables are created on first use.
-
-Until steps 2 to 5 are done, the site works without login or the leaderboard.
-
 ## Test
 
 ```
@@ -45,3 +35,9 @@ The tests wipe the `users` and `scores` tables, so use a separate database.
 - Gym and team solves don't count towards the leaderboard.
 
 Not affiliated with Codeforces.
+
+## Copyright
+
+Copyright (c) 2027 Harshit Sharma. All rights reserved.
+
+The code is public so that you can read it. You may not copy, modify, redistribute or deploy it, or present it as your own work, without written permission.
