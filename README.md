@@ -15,7 +15,7 @@ Plain HTML, CSS and JavaScript, Vercel Functions (Node.js) and Postgres.
 
 | Path | What it does |
 | --- | --- |
-| `public/index.html` | The whole front end |
+| `public/` | The front end: one page and one script |
 | `api/` | Login, session, sync and leaderboard endpoints |
 | `lib/` | Scoring, sessions and database access |
 | `test/run.js` | API tests against a stand-in for Codeforces |
