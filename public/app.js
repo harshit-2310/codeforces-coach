@@ -344,7 +344,8 @@ function choose(a,{tag,lo,hi},skip){
   c=c.sort((x,y)=>score(y)-score(x)).slice(0,12);
   return c[Math.floor(Math.random()*c.length)];
 }
-function slot(a,i,skip){
+// round is 0 for the daily three and goes up with each extra set, so the topics change.
+function slot(a,i,skip,round=0){
   const L=a.level,T=a.topics,d=Math.floor(Date.now()/DAY);
   if(i===0){
     const u=a.unfinished.filter(p=>p.rating<=L+300&&!skip.has(key(p)))[0];
@@ -352,7 +353,7 @@ function slot(a,i,skip){
     const p=choose(a,{lo:Math.max(800,L-200),hi:L},skip);
     return p&&{k:key(p),kind:'Warm up',why:'You have nothing unfinished near your level, so start with a comfortable one.'};
   }
-  const t=T.length?T[(d+i-1)%Math.min(T.length,4)]:null;
+  const t=T.length?T[(d+i-1+round*2)%Math.min(T.length,4)]:null;
   const r=i===1?{lo:Math.max(800,L-100),hi:L}:{lo:L+100,hi:L+200};
   const p=(t&&choose(a,{tag:t.tag,...r},skip))||choose(a,r,skip);
   if(!p)return null;
@@ -377,6 +378,7 @@ const count=()=>PLAN.items.filter(x=>A.solved.has(x.k)).length;
 function render(){
   const a=A,b=BENCH[a.band];
   $('me').innerHTML=[[a.info.rating??'None','Rating'],[a.solved.size,'Problems solved'],[a.level,'Practice level'],[a.streak,'Day streak']].map(([v,l])=>`<div class="glass"><b>${esc(v)}</b>${l}</div>`).join('');
+  $('more').hidden=count()<PLAN.items.length;
   $('steps').innerHTML=PLAN.items.map((x,i)=>`<i class="${i<count()?'y':''}"></i>`).join('');
   $('plan').innerHTML=PLAN.items.map((x,n)=>{const p=a.map.get(x.k),did=a.solved.has(x.k);
     return`<li class="glass ${did?'did':''}"><span class="ic glass">${ICON[did?3:x.i]}</span><span class="kind">${did?'Solved':esc(x.kind)}, rated ${esc(p.rating)}</span><h3>${esc(p.name)}</h3><p class="soft">${esc(x.why)}</p><div class="acts">${did?'':`<a class="btn pri" href="${link(p)}" target="_blank" rel="noopener" aria-label="Solve ${esc(p.name)} on Codeforces">Solve ${esc(p.contestId+p.index)}</a><button data-n="${n}" aria-label="Swap ${esc(p.name)} for another problem">Swap</button>`}${subsOf(x.k).length?`<button data-c="${esc(x.k)}" aria-label="Coach notes for ${esc(p.name)}">Coach notes</button>`:''}</div></li>`}).join('');
@@ -410,7 +412,7 @@ async function load(handle,again,example){
     $('tp').hidden=$('me').hidden=false;render();
     const s=newest();if(!again||(s&&!old.has(s.id)))s?openCoach(key(s.problem)):openCoach('');if(again&&s&&!old.has(s.id))$('coach').scrollIntoView({block:'start'});
     const now=count(),n=PLAN.items.length;
-    $('msg').textContent=example?`Example plan for ${info.handle}. Enter your own handle to get yours.`:!A.solved.size?'No solved problems yet, so this is a starter plan.':now===n?`All ${n} solved. Come back tomorrow for the next plan.`:again&&now===before?(s&&!old.has(s.id)?'Not accepted yet. The coach has notes on your latest try.':'No new submissions for this plan yet.'):`${now} of ${n} solved. Only an accepted submission counts.`;
+    $('msg').textContent=example?`Example plan for ${info.handle}. Enter your own handle to get yours.`:!A.solved.size?'No solved problems yet, so this is a starter plan.':now===n?`All ${n} solved. Come back tomorrow, or keep going now.`:again&&now===before?(s&&!old.has(s.id)?'Not accepted yet. The coach has notes on your latest try.':'No new submissions for this plan yet.'):`${now} of ${n} solved. Only an accepted submission counts.`;
   }catch(e){if(again)$('msg').textContent=e.message;else{show(false);fail(e.message);$('h').focus()}}
   busy=false;$('go').disabled=$('check').disabled=$('eg').disabled=false;$('out').removeAttribute('aria-busy');
 }
@@ -492,7 +494,7 @@ async function poll(){
         RAW.subs=[...fresh,...RAW.subs].sort((a,b)=>b.id-a.id);A=analyse(RAW.info,RAW.subs,RAW.all);render();
         if(ME&&fresh.some(s=>s.verdict==='OK'))score();
         const s=fresh.find(s=>PLAN.items.some(x=>x.k===key(s.problem)));
-        if(s){openCoach(key(s.problem));$('msg').textContent=`${count()} of ${PLAN.items.length} solved. New result for ${A.map.get(key(s.problem)).name}: the coach has notes below.`}
+        if(s){openCoach(key(s.problem));$('msg').textContent=`${count()} of ${PLAN.items.length} solved. ${count()===PLAN.items.length?'That’s today’s plan done. ':''}New result for ${A.map.get(key(s.problem)).name}: the coach has notes below.`}
       }
     }
   }catch{}
@@ -503,11 +505,21 @@ $('f').addEventListener('submit',e=>{e.preventDefault();const h=$('h').value.tri
 $('h').addEventListener('input',()=>fail(''));
 $('eg').addEventListener('click',()=>load('tourist',false,true));
 $('check').addEventListener('click',()=>load(A.info.handle,true));
+$('more').addEventListener('click',()=>{
+  if(busy||!A)return;
+  const from=PLAN.items.length,skip=new Set([...PLAN.seen,...PLAN.items.map(x=>x.k)]);
+  for(let i=0;i<3;i++){const s=slot(A,i,skip,Math.ceil(from/3));if(s){s.i=i;PLAN.items.push(s);skip.add(s.k)}}
+  const added=PLAN.items.length-from;
+  if(!added){$('msg').textContent='No more problems fit your level right now.';return}
+  store.set(planKey(A),PLAN);render();
+  $('msg').textContent=`${count()} of ${PLAN.items.length} solved. ${added} more added.`;
+  const next=$('plan').children[from];next.scrollIntoView({block:'center'});next.querySelector('a')?.focus({preventScroll:true});
+});
 $('plan').addEventListener('click',e=>{
   const c=e.target.closest('button[data-c]');if(c){openCoach(c.dataset.c);$('coach').scrollIntoView({block:'start'});return}
   const b=e.target.closest('button[data-n]');if(!b||busy)return;
   const n=+b.dataset.n,x=PLAN.items[n];PLAN.seen.push(x.k);
-  const s=slot(A,x.i,new Set([...PLAN.seen,...PLAN.items.map(y=>y.k)]));
+  const s=slot(A,x.i,new Set([...PLAN.seen,...PLAN.items.map(y=>y.k)]),Math.floor(n/3));
   if(!s){$('msg').textContent='No other problem fits this spot.';return}
   s.i=x.i;PLAN.items[n]=s;store.set(planKey(A),PLAN);render();
   if(CUR&&!PLAN.items.some(x=>x.k===CUR.k)){const l=newest();openCoach(l?key(l.problem):'')}
